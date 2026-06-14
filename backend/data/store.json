@@ -7,7 +7,7 @@
       "priority": "urgent",
       "source": "门店回收",
       "createdAt": "2026-06-14T09:20:00.000Z",
-      "updatedAt": "2026-06-14T10:50:00.000Z",
+      "updatedAt": "2026-06-14T12:20:31.325Z",
       "customer": {
         "name": "林知远",
         "phone": "13800001111"
@@ -53,8 +53,50 @@
           "createdAt": "2026-06-14T10:50:00.000Z"
         }
       ],
-      "qualityCheck": null,
-      "delivery": null
+      "qualityChecks": [
+        {
+          "id": "qc-00a66ba4-f1b3-4d1c-ba02-e128d1fcc657",
+          "result": "fail",
+          "inspector": "??",
+          "notes": "??????????",
+          "failReason": "???????,???????,???????",
+          "checkedAt": "2026-06-14T12:20:31.325Z"
+        }
+      ],
+      "lastQcFailReason": "???????,???????,???????",
+      "delivery": null,
+      "timeline": [
+        {
+          "type": "created",
+          "at": "2026-06-14T09:20:00.000Z",
+          "note": "门店回收登记"
+        },
+        {
+          "type": "diagnosis",
+          "at": "2026-06-14T10:10:00.000Z",
+          "note": "技师 周岚 完成诊断"
+        },
+        {
+          "type": "quote",
+          "at": "2026-06-14T10:30:00.000Z",
+          "note": "报价 ¥540"
+        },
+        {
+          "type": "approve",
+          "at": "2026-06-14T10:35:00.000Z",
+          "note": "客户确认报价"
+        },
+        {
+          "type": "refurbish",
+          "at": "2026-06-14T10:50:00.000Z",
+          "note": "陈一：已完成拆机清灰，电池到货后继续处理。"
+        },
+        {
+          "type": "qc_fail",
+          "at": "2026-06-14T12:20:31.325Z",
+          "note": "??：质检不通过，原因：???????,???????,???????"
+        }
+      ]
     },
     {
       "id": "wo-demo-002",
@@ -114,13 +156,50 @@
           "createdAt": "2026-06-13T16:10:00.000Z"
         }
       ],
-      "qualityCheck": {
-        "result": "pass",
-        "inspector": "秦望",
-        "notes": "屏幕触控、相机、充电、Wi-Fi 和通话测试通过。",
-        "checkedAt": "2026-06-14T08:40:00.000Z"
-      },
-      "delivery": null
+      "qualityChecks": [
+        {
+          "id": "qc-demo-001",
+          "result": "pass",
+          "inspector": "秦望",
+          "notes": "屏幕触控、相机、充电、Wi-Fi 和通话测试通过。",
+          "failReason": null,
+          "checkedAt": "2026-06-14T08:40:00.000Z"
+        }
+      ],
+      "lastQcFailReason": null,
+      "delivery": null,
+      "timeline": [
+        {
+          "type": "created",
+          "at": "2026-06-13T07:30:00.000Z",
+          "note": "线上寄修登记"
+        },
+        {
+          "type": "diagnosis",
+          "at": "2026-06-13T09:10:00.000Z",
+          "note": "技师 周岚 完成诊断"
+        },
+        {
+          "type": "quote",
+          "at": "2026-06-13T09:50:00.000Z",
+          "note": "报价 ¥530"
+        },
+        {
+          "type": "approve",
+          "at": "2026-06-13T10:00:00.000Z",
+          "note": "客户确认报价"
+        },
+        {
+          "type": "refurbish",
+          "at": "2026-06-13T16:10:00.000Z",
+          "note": "罗立：尾插、电池已更换，整机充放电正常。"
+        },
+        {
+          "type": "qc_pass",
+          "at": "2026-06-14T08:40:00.000Z",
+          "note": "秦望：质检通过"
+        }
+      ]
     }
   ]
 }

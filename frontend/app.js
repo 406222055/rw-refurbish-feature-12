@@ -22,6 +22,7 @@ const els = {
   readyCount: document.querySelector('#readyCount'),
   quotedAmount: document.querySelector('#quotedAmount'),
   grossProfit: document.querySelector('#grossProfit'),
+  technicianStats: document.querySelector('#technicianStats'),
   actionDialog: document.querySelector('#actionDialog'),
   actionForm: document.querySelector('#actionForm'),
   closeDialogBtn: document.querySelector('#closeDialogBtn'),
@@ -93,6 +94,44 @@ function renderStats() {
   els.grossProfit.textContent = money.format(stats.grossProfit);
 }
 
+function renderTechnicianStats() {
+  const techStats = state.dashboard.technicianStats || {};
+  const names = Object.keys(techStats);
+  if (!names.length) {
+    els.technicianStats.innerHTML = '<p class="empty-note">暂无技师数据</p>';
+    return;
+  }
+  els.technicianStats.innerHTML = names.map(name => {
+    const s = techStats[name];
+    const failRate = s.diagnosis > 0 ? ((s.qcFailCount / s.diagnosis) * 100).toFixed(1) : '0.0';
+    const failClass = s.qcFailCount > 0 ? (s.qcFailCount >= 2 ? 'qc-fail-high' : 'qc-fail-low') : '';
+    return `
+      <div class="tech-stat-card">
+        <div class="tech-stat-header">
+          <strong class="tech-name">${escapeHtml(name)}</strong>
+          ${s.qcFailCount > 0 ? `<span class="tech-qc-badge ${failClass}">退回 ${s.qcFailCount} 次</span>` : '<span class="tech-qc-badge qc-fail-none">无退回</span>'}
+        </div>
+        <div class="tech-stat-row">
+          <span class="tech-stat-label">负责工单</span>
+          <span class="tech-stat-value">${s.diagnosis} 单</span>
+        </div>
+        <div class="tech-stat-row">
+          <span class="tech-stat-label">翻新次数</span>
+          <span class="tech-stat-value">${s.refurbishments} 次</span>
+        </div>
+        <div class="tech-stat-row">
+          <span class="tech-stat-label">累计工时</span>
+          <span class="tech-stat-value">${s.refurbishHours.toFixed(1)} h</span>
+        </div>
+        <div class="tech-stat-row">
+          <span class="tech-stat-label">质检退回率</span>
+          <span class="tech-stat-value ${failClass}">${failRate}%</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 function renderOrders() {
   const orders = state.dashboard.orders.filter(order => {
     return state.statusFilter === 'all' || order.status === state.statusFilter;
@@ -105,9 +144,49 @@ function renderOrders() {
 
   els.orderList.innerHTML = orders.map(order => {
     const quote = order.quote;
-    const qcText = order.qualityCheck
-      ? `${order.qualityCheck.result === 'pass' ? '质检通过' : '质检退回'}：${escapeHtml(order.qualityCheck.notes || '无备注')}`
+    const qcCount = order.qualityChecks?.length || 0;
+    const qcFailCount = order.qcFailCount || 0;
+    const latestQc = order.latestQc;
+    const qcText = qcCount > 0
+      ? `${latestQc.result === 'pass' ? '质检通过' : '质检退回'}（共 ${qcCount} 次${qcFailCount ? `，退回 ${qcFailCount} 次` : ''}）`
       : '尚未质检';
+
+    const qcFailAlert = (order.status === 'refurbishing' && order.lastQcFailReason)
+      ? `<div class="qc-fail-alert"><strong>⚠ 质检不通过，已退回翻新：</strong>${escapeHtml(order.lastQcFailReason)}</div>`
+      : '';
+
+    const historyQcList = (order.qualityChecks && order.qualityChecks.length > 0)
+      ? order.qualityChecks.map(qc => `
+          <li class="timeline-item qc-${qc.result}">
+            <span class="timeline-dot"></span>
+            <div class="timeline-content">
+              <div class="timeline-header">
+                <span class="timeline-title">${qc.result === 'pass' ? '质检通过' : '质检不通过'}</span>
+                <span class="timeline-time">${formatTime(qc.checkedAt)}</span>
+              </div>
+              <div class="timeline-note">质检人：${escapeHtml(qc.inspector)}</div>
+              ${qc.result === 'fail' && qc.failReason ? `<div class="timeline-note qc-fail-reason">不通过原因：${escapeHtml(qc.failReason)}</div>` : ''}
+              ${qc.notes ? `<div class="timeline-note">备注：${escapeHtml(qc.notes)}</div>` : ''}
+            </div>
+          </li>
+        `).join('')
+      : '';
+
+    const timelineHtml = (order.timelineWithLabels && order.timelineWithLabels.length > 0)
+      ? order.timelineWithLabels.map(t => `
+          <li class="timeline-item timeline-${t.type}">
+            <span class="timeline-dot"></span>
+            <div class="timeline-content">
+              <div class="timeline-header">
+                <span class="timeline-title">${escapeHtml(t.label)}</span>
+                <span class="timeline-time">${formatTime(t.at)}</span>
+              </div>
+              <div class="timeline-note">${escapeHtml(t.note)}</div>
+            </div>
+          </li>
+        `).join('')
+      : '';
+
     const refurbishText = order.refurbishments.length
       ? order.refurbishments.map(item => `${escapeHtml(item.operator)} ${escapeHtml(item.content)} (${item.hours}h)`).join('；')
       : '尚未记录翻新动作';
@@ -120,11 +199,13 @@ function renderOrders() {
               <span class="badge ${badgeClass(order)}">${escapeHtml(order.statusLabel)}</span>
               <span class="badge">${order.priority === 'urgent' ? '加急' : order.priority === 'low' ? '低优先级' : '普通'}</span>
               <span class="badge">${escapeHtml(order.source)}</span>
+              ${qcFailCount > 0 ? `<span class="badge danger">质检退回 ${qcFailCount} 次</span>` : ''}
             </div>
             <h3>${escapeHtml(order.orderNo)} · ${escapeHtml(order.device.brand)} ${escapeHtml(order.device.model)}</h3>
             <p class="meta">
               ${escapeHtml(order.customer.name)} ${escapeHtml(order.customer.phone)}<br>
               ${escapeHtml(order.device.category)} · ${escapeHtml(order.device.appearance)} · 序列号 ${escapeHtml(order.device.serialNo || '未填')}
+              ${order.diagnosis?.technician ? `<br>负责技师：<strong>${escapeHtml(order.diagnosis.technician)}</strong>` : ''}
             </p>
           </div>
           <div class="quote-row">
@@ -134,16 +215,21 @@ function renderOrders() {
           </div>
         </div>
 
+        ${qcFailAlert}
+
         <div class="info-row">
           <span class="info-chip">诊断：${escapeHtml(order.diagnosis?.result || '未诊断')}</span>
           <span class="info-chip">翻新：${order.refurbishments.length} 条记录</span>
           <span class="info-chip">${qcText}</span>
         </div>
 
-        <div class="timeline">
-          <p><strong>问题：</strong>${escapeHtml(order.diagnosis?.fault || '等待技师诊断')}</p>
-          <p><strong>翻新记录：</strong>${refurbishText}</p>
-          <p><strong>更新：</strong>${formatTime(order.updatedAt)}</p>
+        <div class="order-timeline-section">
+          <div class="timeline-section-header">
+            <h4>工单流转时间线</h4>
+          </div>
+          <ul class="order-timeline">
+            ${timelineHtml}
+          </ul>
         </div>
 
         <div class="card-actions">
@@ -164,6 +250,7 @@ function render() {
   if (!state.dashboard) return;
   renderStatusOptions();
   renderStats();
+  renderTechnicianStats();
   renderOrders();
 }
 
@@ -266,16 +353,38 @@ function refurbishmentDialog(order) {
 function qualityCheckDialog(order) {
   openDialog(`质检 ${order.orderNo}`, `
     <label>结果
-      <select name="result">
+      <select name="result" id="qcResultSelect">
         <option value="pass">通过</option>
-        <option value="fail">退回翻新</option>
+        <option value="fail">不通过（退回翻新）</option>
       </select>
     </label>
     <label>质检人<input name="inspector" required value="秦望" /></label>
-    <label class="full">备注<textarea name="notes">外观、开机、充电、联网、核心功能测试通过。</textarea></label>
+    <label class="full" id="qcFailReasonLabel" style="display:none;">不通过原因 <span style="color:#b42318;">*</span>
+      <textarea name="failReason" id="qcFailReason" placeholder="请详细描述质检不通过的原因，如：屏幕显示异常、充电口接触不良等"></textarea>
+    </label>
+    <label class="full">备注<textarea name="notes" placeholder="选填，质检的详细说明">外观、开机、充电、联网、核心功能测试通过。</textarea></label>
   `, '保存质检', async payload => {
-    await request(`/api/workorders/${order.id}/quality-check`, { method: 'POST', body: JSON.stringify(payload) });
+    const submitPayload = { ...payload };
+    if (payload.result === 'fail') {
+      submitPayload.failReason = String(payload.failReason || '').trim();
+    }
+    await request(`/api/workorders/${order.id}/quality-check`, { method: 'POST', body: JSON.stringify(submitPayload) });
   });
+  setTimeout(() => {
+    const select = document.querySelector('#qcResultSelect');
+    const failLabel = document.querySelector('#qcFailReasonLabel');
+    const failInput = document.querySelector('#qcFailReason');
+    if (select && failLabel) {
+      const toggle = () => {
+        const isFail = select.value === 'fail';
+        failLabel.style.display = isFail ? 'block' : 'none';
+        if (failInput) failInput.required = isFail;
+        if (!isFail && failInput) failInput.value = '';
+      };
+      select.addEventListener('change', toggle);
+      toggle();
+    }
+  }, 30);
 }
 
 function deliverDialog(order) {

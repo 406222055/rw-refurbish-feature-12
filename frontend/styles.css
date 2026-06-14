@@ -408,6 +408,225 @@ dialog::backdrop {
   }
 }
 
+.qc-fail-alert {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid #f5b5b0;
+  background: #fef3f2;
+  color: #b42318;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.qc-fail-alert strong {
+  color: #912018;
+}
+
+.order-timeline-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+
+.timeline-section-header h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.order-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: relative;
+}
+
+.order-timeline::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--line);
+}
+
+.timeline-item {
+  position: relative;
+  padding: 0 0 14px 28px;
+}
+
+.timeline-item:last-child {
+  padding-bottom: 0;
+}
+
+.timeline-dot {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--primary);
+  border: 3px solid var(--panel);
+  box-shadow: 0 0 0 1px var(--line);
+  box-sizing: border-box;
+}
+
+.timeline-item.timeline-qc_fail .timeline-dot,
+.timeline-item.timeline-cancel .timeline-dot,
+.timeline-item.qc-fail .timeline-dot {
+  background: var(--danger);
+}
+
+.timeline-item.timeline-qc_pass .timeline-dot,
+.timeline-item.timeline-deliver .timeline-dot,
+.timeline-item.qc-pass .timeline-dot {
+  background: #17613c;
+}
+
+.timeline-item.timeline-created .timeline-dot {
+  background: var(--accent);
+}
+
+.timeline-content {
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.timeline-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.timeline-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.timeline-time {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.timeline-note {
+  font-size: 13px;
+  color: #344054;
+  line-height: 1.5;
+}
+
+.timeline-note.qc-fail-reason {
+  color: #b42318;
+  font-weight: 600;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed #f5b5b0;
+}
+
+.panel-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 18px -18px;
+}
+
+.technician-stats-panel h2 {
+  margin-bottom: 12px;
+}
+
+.technician-stats {
+  display: grid;
+  gap: 10px;
+}
+
+.empty-note {
+  margin: 0;
+  padding: 16px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+}
+
+.tech-stat-card {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.tech-stat-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tech-name {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.tech-qc-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tech-qc-badge.qc-fail-none {
+  background: var(--done-bg);
+  color: var(--done-ink);
+}
+
+.tech-qc-badge.qc-fail-low {
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+}
+
+.tech-qc-badge.qc-fail-high {
+  background: #fef3f2;
+  color: var(--danger);
+}
+
+.tech-stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 3px 0;
+  font-size: 13px;
+}
+
+.tech-stat-label {
+  color: var(--muted);
+}
+
+.tech-stat-value {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tech-stat-value.qc-fail-low {
+  color: var(--warning-ink);
+}
+
+.tech-stat-value.qc-fail-high {
+  color: var(--danger);
+}
+
 @media (max-width: 720px) {
   .topbar,
   .layout {

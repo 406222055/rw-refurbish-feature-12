@@ -7,6 +7,12 @@ const PORT = Number(process.env.PORT || 4190);
 const DATA_FILE = path.join(__dirname, 'data', 'store.json');
 const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
 
+const money = new Intl.NumberFormat('zh-CN', {
+  style: 'currency',
+  currency: 'CNY',
+  maximumFractionDigits: 0
+});
+
 const statusLabels = {
   intake: '待诊断',
   quoted: '待确认',
@@ -16,6 +22,18 @@ const statusLabels = {
   ready: '待交付',
   delivered: '已交付',
   cancelled: '已取消'
+};
+
+const timelineEventLabels = {
+  created: '工单创建',
+  diagnosis: '诊断完成',
+  quote: '报价保存',
+  approve: '报价确认',
+  refurbish: '翻新记录',
+  qc_pass: '质检通过',
+  qc_fail: '质检不通过',
+  deliver: '交付完成',
+  cancel: '工单取消'
 };
 
 const defaultStore = {
@@ -65,8 +83,16 @@ const defaultStore = {
           createdAt: '2026-06-14T10:50:00.000Z'
         }
       ],
-      qualityCheck: null,
-      delivery: null
+      qualityChecks: [],
+      lastQcFailReason: null,
+      delivery: null,
+      timeline: [
+        { type: 'created', at: '2026-06-14T09:20:00.000Z', note: '门店回收登记' },
+        { type: 'diagnosis', at: '2026-06-14T10:10:00.000Z', note: '技师 周岚 完成诊断' },
+        { type: 'quote', at: '2026-06-14T10:30:00.000Z', note: '报价 ¥540' },
+        { type: 'approve', at: '2026-06-14T10:35:00.000Z', note: '客户确认报价' },
+        { type: 'refurbish', at: '2026-06-14T10:50:00.000Z', note: '陈一：已完成拆机清灰，电池到货后继续处理。' }
+      ]
     },
     {
       id: 'wo-demo-002',
@@ -114,13 +140,26 @@ const defaultStore = {
           createdAt: '2026-06-13T16:10:00.000Z'
         }
       ],
-      qualityCheck: {
-        result: 'pass',
-        inspector: '秦望',
-        notes: '屏幕触控、相机、充电、Wi-Fi 和通话测试通过。',
-        checkedAt: '2026-06-14T08:40:00.000Z'
-      },
-      delivery: null
+      qualityChecks: [
+        {
+          id: 'qc-demo-001',
+          result: 'pass',
+          inspector: '秦望',
+          notes: '屏幕触控、相机、充电、Wi-Fi 和通话测试通过。',
+          failReason: null,
+          checkedAt: '2026-06-14T08:40:00.000Z'
+        }
+      ],
+      lastQcFailReason: null,
+      delivery: null,
+      timeline: [
+        { type: 'created', at: '2026-06-13T07:30:00.000Z', note: '线上寄修登记' },
+        { type: 'diagnosis', at: '2026-06-13T09:10:00.000Z', note: '技师 周岚 完成诊断' },
+        { type: 'quote', at: '2026-06-13T09:50:00.000Z', note: '报价 ¥530' },
+        { type: 'approve', at: '2026-06-13T10:00:00.000Z', note: '客户确认报价' },
+        { type: 'refurbish', at: '2026-06-13T16:10:00.000Z', note: '罗立：尾插、电池已更换，整机充放电正常。' },
+        { type: 'qc_pass', at: '2026-06-14T08:40:00.000Z', note: '秦望：质检通过' }
+      ]
     }
   ]
 };
@@ -212,6 +251,45 @@ function quoteTotals(items) {
   }, { costTotal: 0, priceTotal: 0 });
 }
 
+function addTimeline(order, type, note) {
+  if (!order.timeline) order.timeline = [];
+  order.timeline.push({ type, at: nowIso(), note });
+}
+
+function ensureOrderFields(order) {
+  if (!order.qualityChecks) {
+    order.qualityChecks = order.qualityCheck ? [order.qualityCheck] : [];
+    delete order.qualityCheck;
+  }
+  if (order.lastQcFailReason === undefined) order.lastQcFailReason = null;
+  if (!order.timeline) order.timeline = [];
+  order.qualityChecks.forEach(qc => {
+    if (qc.failReason === undefined) qc.failReason = null;
+  });
+}
+
+function computeTechnicianStats(store) {
+  const stats = {};
+  store.workOrders.forEach(order => {
+    if (order.diagnosis?.technician) {
+      const name = order.diagnosis.technician;
+      if (!stats[name]) stats[name] = { diagnosis: 0, qcFailCount: 0, refurbishments: 0, refurbishHours: 0 };
+      stats[name].diagnosis += 1;
+    }
+    order.qualityChecks?.forEach(qc => {
+      if (qc.result === 'fail' && order.diagnosis?.technician) {
+        stats[order.diagnosis.technician].qcFailCount += 1;
+      }
+    });
+    order.refurbishments?.forEach(rf => {
+      if (!stats[rf.operator]) stats[rf.operator] = { diagnosis: 0, qcFailCount: 0, refurbishments: 0, refurbishHours: 0 };
+      stats[rf.operator].refurbishments += 1;
+      stats[rf.operator].refurbishHours += Number(rf.hours) || 0;
+    });
+  });
+  return stats;
+}
+
 function normalizeQuoteItems(items) {
   const rows = Array.isArray(items) ? items : [];
   const normalized = rows
@@ -230,7 +308,10 @@ function normalizeQuoteItems(items) {
 }
 
 function buildOrderView(order) {
+  ensureOrderFields(order);
   const quote = order.quote || { costTotal: 0, priceTotal: 0 };
+  const qcFailCount = order.qualityChecks.filter(q => q.result === 'fail').length;
+  const latestQc = order.qualityChecks.length ? order.qualityChecks[order.qualityChecks.length - 1] : null;
   return {
     ...order,
     statusLabel: statusLabels[order.status] || order.status,
@@ -240,11 +321,15 @@ function buildOrderView(order) {
     canApprove: order.status === 'quoted' && order.quote && !order.quote.confirmed,
     canRefurbish: ['approved', 'refurbishing'].includes(order.status),
     canQualityCheck: ['refurbishing', 'qc'].includes(order.status) && order.refurbishments.length > 0,
-    canDeliver: order.status === 'ready'
+    canDeliver: order.status === 'ready',
+    qcFailCount,
+    latestQc,
+    timelineWithLabels: order.timeline.map(t => ({ ...t, label: timelineEventLabels[t.type] || t.type }))
   };
 }
 
 function getDashboard(store) {
+  store.workOrders.forEach(ensureOrderFields);
   const orders = store.workOrders
     .slice()
     .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
@@ -252,9 +337,11 @@ function getDashboard(store) {
   const active = orders.filter(item => !['delivered', 'cancelled'].includes(item.status));
   const quotedAmount = orders.reduce((sum, item) => sum + (item.quote?.priceTotal || 0), 0);
   const grossProfit = orders.reduce((sum, item) => sum + item.grossProfit, 0);
+  const technicianStats = computeTechnicianStats(store);
 
   return {
     statuses: statusLabels,
+    timelineEventLabels,
     stats: {
       total: orders.length,
       pendingDiagnosis: orders.filter(item => item.status === 'intake').length,
@@ -263,6 +350,7 @@ function getDashboard(store) {
       quotedAmount,
       grossProfit
     },
+    technicianStats,
     active,
     orders
   };
@@ -294,8 +382,10 @@ function createWorkOrder(store, payload) {
     diagnosis: null,
     quote: null,
     refurbishments: [],
-    qualityCheck: null,
-    delivery: null
+    qualityChecks: [],
+    lastQcFailReason: null,
+    delivery: null,
+    timeline: [{ type: 'created', at: now, note: `${String(payload.source || '门店回收').trim()}登记` }]
   };
   store.workOrders.push(order);
   return buildOrderView(order);
@@ -303,15 +393,18 @@ function createWorkOrder(store, payload) {
 
 function addDiagnosis(order, payload) {
   required(payload, ['fault', 'result', 'technician']);
+  ensureOrderFields(order);
+  const technician = String(payload.technician).trim();
   order.diagnosis = {
     fault: String(payload.fault).trim(),
     result: String(payload.result).trim(),
-    technician: String(payload.technician).trim(),
+    technician,
     checkedAt: nowIso()
   };
   if (order.status === 'intake') {
     order.status = 'quoted';
   }
+  addTimeline(order, 'diagnosis', `技师 ${technician} 完成诊断`);
   order.updatedAt = nowIso();
 }
 
@@ -319,6 +412,7 @@ function saveQuote(order, payload) {
   if (!order.diagnosis) {
     throw new Error('请先完成诊断再报价');
   }
+  ensureOrderFields(order);
   const items = normalizeQuoteItems(payload.items);
   const totals = quoteTotals(items);
   order.quote = {
@@ -328,6 +422,7 @@ function saveQuote(order, payload) {
     confirmedAt: null
   };
   order.status = 'quoted';
+  addTimeline(order, 'quote', `报价 ${money.format(totals.priceTotal)}`);
   order.updatedAt = nowIso();
 }
 
@@ -335,9 +430,11 @@ function confirmQuote(order) {
   if (!order.quote) {
     throw new Error('请先保存报价');
   }
+  ensureOrderFields(order);
   order.quote.confirmed = true;
   order.quote.confirmedAt = nowIso();
   order.status = 'approved';
+  addTimeline(order, 'approve', '客户确认报价');
   order.updatedAt = nowIso();
 }
 
@@ -346,14 +443,18 @@ function addRefurbishment(order, payload) {
     throw new Error('客户确认报价后才能开始翻新');
   }
   required(payload, ['content', 'operator']);
+  ensureOrderFields(order);
+  const content = String(payload.content).trim();
+  const operator = String(payload.operator).trim();
   order.refurbishments.push({
     id: `rf-${randomUUID()}`,
-    content: String(payload.content).trim(),
-    operator: String(payload.operator).trim(),
+    content,
+    operator,
     hours: Math.max(0, asNumber(payload.hours)),
     createdAt: nowIso()
   });
   order.status = 'refurbishing';
+  addTimeline(order, 'refurbish', `${operator}：${content}`);
   order.updatedAt = nowIso();
 }
 
@@ -362,13 +463,32 @@ function qualityCheck(order, payload) {
     throw new Error('请先记录翻新动作再质检');
   }
   required(payload, ['result', 'inspector']);
-  order.qualityCheck = {
-    result: payload.result === 'fail' ? 'fail' : 'pass',
-    inspector: String(payload.inspector).trim(),
-    notes: String(payload.notes || '').trim(),
+  ensureOrderFields(order);
+  const result = payload.result === 'fail' ? 'fail' : 'pass';
+  const inspector = String(payload.inspector).trim();
+  const notes = String(payload.notes || '').trim();
+  const failReason = result === 'fail' ? String(payload.failReason || '').trim() : null;
+  if (result === 'fail' && !failReason) {
+    throw new Error('质检不通过时必须填写不通过原因');
+  }
+  const qcRecord = {
+    id: `qc-${randomUUID()}`,
+    result,
+    inspector,
+    notes,
+    failReason,
     checkedAt: nowIso()
   };
-  order.status = order.qualityCheck.result === 'pass' ? 'ready' : 'refurbishing';
+  order.qualityChecks.push(qcRecord);
+  if (result === 'fail') {
+    order.lastQcFailReason = failReason;
+    order.status = 'refurbishing';
+    addTimeline(order, 'qc_fail', `${inspector}：质检不通过，原因：${failReason}`);
+  } else {
+    order.lastQcFailReason = null;
+    order.status = 'ready';
+    addTimeline(order, 'qc_pass', `${inspector}：质检通过${notes ? `，${notes}` : ''}`);
+  }
   order.updatedAt = nowIso();
 }
 
@@ -377,13 +497,17 @@ function deliver(order, payload) {
     throw new Error('质检通过后才能交付');
   }
   required(payload, ['receiver', 'method']);
+  ensureOrderFields(order);
+  const receiver = String(payload.receiver).trim();
+  const method = String(payload.method).trim();
   order.delivery = {
-    receiver: String(payload.receiver).trim(),
-    method: String(payload.method).trim(),
+    receiver,
+    method,
     notes: String(payload.notes || '').trim(),
     deliveredAt: nowIso()
   };
   order.status = 'delivered';
+  addTimeline(order, 'deliver', `交付完成，接收人：${receiver}，方式：${method}`);
   order.updatedAt = nowIso();
 }
 
@@ -391,8 +515,11 @@ function cancelOrder(order, payload) {
   if (order.status === 'delivered') {
     throw new Error('已交付工单不能取消');
   }
+  ensureOrderFields(order);
+  const reason = String(payload.reason || '手动取消').trim();
   order.status = 'cancelled';
-  order.cancelReason = String(payload.reason || '手动取消').trim();
+  order.cancelReason = reason;
+  addTimeline(order, 'cancel', `工单取消，原因：${reason}`);
   order.updatedAt = nowIso();
 }
 
