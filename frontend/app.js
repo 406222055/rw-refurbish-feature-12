@@ -155,21 +155,36 @@ function renderOrders() {
       ? `<div class="qc-fail-alert"><strong>⚠ 质检不通过，已退回翻新：</strong>${escapeHtml(order.lastQcFailReason)}</div>`
       : '';
 
-    const historyQcList = (order.qualityChecks && order.qualityChecks.length > 0)
-      ? order.qualityChecks.map(qc => `
-          <li class="timeline-item qc-${qc.result}">
-            <span class="timeline-dot"></span>
-            <div class="timeline-content">
-              <div class="timeline-header">
-                <span class="timeline-title">${qc.result === 'pass' ? '质检通过' : '质检不通过'}</span>
-                <span class="timeline-time">${formatTime(qc.checkedAt)}</span>
-              </div>
-              <div class="timeline-note">质检人：${escapeHtml(qc.inspector)}</div>
-              ${qc.result === 'fail' && qc.failReason ? `<div class="timeline-note qc-fail-reason">不通过原因：${escapeHtml(qc.failReason)}</div>` : ''}
-              ${qc.notes ? `<div class="timeline-note">备注：${escapeHtml(qc.notes)}</div>` : ''}
-            </div>
-          </li>
-        `).join('')
+    const qcHistorySection = (order.qualityChecks && order.qualityChecks.length > 0)
+      ? `
+        <div class="qc-history-section">
+          <div class="timeline-section-header">
+            <h4>质检历史记录（共 ${order.qualityChecks.length} 次${qcFailCount ? `，退回 ${qcFailCount} 次` : ''}）</h4>
+          </div>
+          <ul class="order-timeline">
+            ${order.qualityChecks.slice().reverse().map((qc, idx) => {
+              const qcNumber = order.qualityChecks.length - idx;
+              const failBadge = qc.result === 'fail'
+                ? `<span class="qc-round-badge qc-round-fail">第 ${qcNumber} 次 · 不通过</span>`
+                : `<span class="qc-round-badge qc-round-pass">第 ${qcNumber} 次 · 通过</span>`;
+              return `
+                <li class="timeline-item qc-${qc.result}">
+                  <span class="timeline-dot"></span>
+                  <div class="timeline-content">
+                    <div class="timeline-header">
+                      ${failBadge}
+                      <span class="timeline-time">${formatTime(qc.checkedAt)}</span>
+                    </div>
+                    <div class="timeline-note">质检人：<strong>${escapeHtml(qc.inspector)}</strong></div>
+                    ${qc.result === 'fail' && qc.failReason ? `<div class="timeline-note qc-fail-reason">❌ 不通过原因：${escapeHtml(qc.failReason)}</div>` : ''}
+                    ${qc.notes ? `<div class="timeline-note">📝 备注：${escapeHtml(qc.notes)}</div>` : ''}
+                  </div>
+                </li>
+              `;
+            }).join('')}
+          </ul>
+        </div>
+      `
       : '';
 
     const timelineHtml = (order.timelineWithLabels && order.timelineWithLabels.length > 0)
@@ -222,6 +237,8 @@ function renderOrders() {
           <span class="info-chip">翻新：${order.refurbishments.length} 条记录</span>
           <span class="info-chip">${qcText}</span>
         </div>
+
+        ${qcHistorySection}
 
         <div class="order-timeline-section">
           <div class="timeline-section-header">

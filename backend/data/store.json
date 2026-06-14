@@ -3,11 +3,11 @@
     {
       "id": "wo-demo-001",
       "orderNo": "RW20260614001",
-      "status": "refurbishing",
+      "status": "ready",
       "priority": "urgent",
       "source": "门店回收",
       "createdAt": "2026-06-14T09:20:00.000Z",
-      "updatedAt": "2026-06-14T12:20:31.325Z",
+      "updatedAt": "2026-06-14T12:39:52.258Z",
       "customer": {
         "name": "林知远",
         "phone": "13800001111"
@@ -51,6 +51,20 @@
           "operator": "陈一",
           "hours": 1.5,
           "createdAt": "2026-06-14T10:50:00.000Z"
+        },
+        {
+          "id": "rf-242bb754-313c-41a1-b0a3-82adc508ff29",
+          "content": "Replaced screen, recalibrated camera per QC feedback.",
+          "operator": "Chen Yi",
+          "hours": 2.5,
+          "createdAt": "2026-06-14T12:39:51.827Z"
+        },
+        {
+          "id": "rf-9cb2a34d-c12f-4648-bb87-b3f2cd7e82b2",
+          "content": "Resealed screen panel, re-soldered Wi-Fi antenna connector.",
+          "operator": "Chen Yi",
+          "hours": 1.5,
+          "createdAt": "2026-06-14T12:39:52.151Z"
         }
       ],
       "qualityChecks": [
@@ -61,9 +75,25 @@
           "notes": "??????????",
           "failReason": "???????,???????,???????",
           "checkedAt": "2026-06-14T12:20:31.325Z"
+        },
+        {
+          "id": "qc-d85f88a4-b4f4-489b-b90e-fb1c205e4a66",
+          "result": "fail",
+          "inspector": "Qin Wang",
+          "notes": "Second round QC still has issues",
+          "failReason": "Screen edge light leak, weak Wi-Fi signal.",
+          "checkedAt": "2026-06-14T12:39:52.043Z"
+        },
+        {
+          "id": "qc-387470c1-d11e-4205-88ac-5812ec99dc3e",
+          "result": "pass",
+          "inspector": "Qin Wang",
+          "notes": "Screen OK, Wi-Fi full bars, all tests passed.",
+          "failReason": null,
+          "checkedAt": "2026-06-14T12:39:52.258Z"
         }
       ],
-      "lastQcFailReason": "???????,???????,???????",
+      "lastQcFailReason": null,
       "delivery": null,
       "timeline": [
         {
@@ -95,6 +125,26 @@
           "type": "qc_fail",
           "at": "2026-06-14T12:20:31.325Z",
           "note": "??：质检不通过，原因：???????,???????,???????"
+        },
+        {
+          "type": "refurbish",
+          "at": "2026-06-14T12:39:51.827Z",
+          "note": "Chen Yi：Replaced screen, recalibrated camera per QC feedback."
+        },
+        {
+          "type": "qc_fail",
+          "at": "2026-06-14T12:39:52.043Z",
+          "note": "Qin Wang：质检不通过，原因：Screen edge light leak, weak Wi-Fi signal."
+        },
+        {
+          "type": "refurbish",
+          "at": "2026-06-14T12:39:52.151Z",
+          "note": "Chen Yi：Resealed screen panel, re-soldered Wi-Fi antenna connector."
+        },
+        {
+          "type": "qc_pass",
+          "at": "2026-06-14T12:39:52.258Z",
+          "note": "Qin Wang：质检通过，Screen OK, Wi-Fi full bars, all tests passed."
         }
       ]
     },
